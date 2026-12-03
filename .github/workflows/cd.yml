@@ -1,6 +1,8 @@
 # ──────────────────────────────────────────────────────────────────────────────
 #  VoltEdge — CD Pipeline
-#  Deploys to staging on merge to develop; to production on tagged release.
+#  Deploys to production on tagged release; to staging via manual trigger.
+#  If AWS secrets aren't set, the push and deploy jobs skip cleanly instead of
+#  failing. Slack runs only when SLACK_DEPLOY_WEBHOOK is set.
 # ──────────────────────────────────────────────────────────────────────────────
 
 name: CD
@@ -25,6 +27,8 @@ jobs:
     outputs:
       environment: ${{ steps.env.outputs.environment }}
       version:     ${{ steps.env.outputs.version }}
+      has_aws:     ${{ steps.secrets.outputs.has_aws }}
+      has_slack:   ${{ steps.secrets.outputs.has_slack }}
     steps:
       - id: env
         run: |
@@ -33,7 +37,35 @@ jobs:
             echo "version=${{ github.ref_name }}"  >> $GITHUB_OUTPUT
           else
             echo "environment=staging" >> $GITHUB_OUTPUT
-            echo "version=staging-$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+            # GITHUB_SHA is always set, so no checkout is needed for the short hash
+            echo "version=staging-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
+          fi
+
+      # Secrets can't be read in a job-level `if`, so check them here once and
+      # pass plain true/false flags to the jobs below. Values are never printed.
+      - id: secrets
+        env:
+          AWS_KEY_ID:    ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_KEY:       ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          SLACK_WEBHOOK: ${{ secrets.SLACK_DEPLOY_WEBHOOK }}
+        run: |
+          if [[ -n "$AWS_KEY_ID" && -n "$AWS_KEY" ]]; then
+            echo "has_aws=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_aws=false" >> $GITHUB_OUTPUT
+            echo "::notice title=Deploy skipped::AWS secrets are not set, so the image push and deploy were skipped. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY to enable them."
+            {
+              echo "### Deploy skipped"
+              echo "AWS secrets are not configured for this repository, so the Docker image push and Elastic Beanstalk deploy did not run."
+              echo "Add \`AWS_ACCESS_KEY_ID\` and \`AWS_SECRET_ACCESS_KEY\` (and \`APP_URL\` for the health check) to enable deployments."
+            } >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [[ -n "$SLACK_WEBHOOK" ]]; then
+            echo "has_slack=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_slack=false" >> $GITHUB_OUTPUT
+            echo "::notice title=Slack skipped::SLACK_DEPLOY_WEBHOOK is not set, so no Slack notification was sent."
           fi
 
   # ── 2. Build & push image ────────────────────────────────────────────────────
@@ -41,6 +73,7 @@ jobs:
     name: Push Docker Image
     runs-on: ubuntu-latest
     needs: context
+    if: needs.context.outputs.has_aws == 'true'
     environment: ${{ needs.context.outputs.environment }}
 
     steps:
@@ -71,9 +104,11 @@ jobs:
 
   # ── 3. Deploy to AWS Elastic Beanstalk ───────────────────────────────────────
   deploy:
-    name: Deploy to ${{ needs.context.outputs.environment }}
+    # Static name: an expression here shows as raw text when the job is skipped
+    name: Deploy to Elastic Beanstalk
     runs-on: ubuntu-latest
     needs: [context, push-image]
+    if: needs.context.outputs.has_aws == 'true'
     environment: ${{ needs.context.outputs.environment }}
 
     steps:
@@ -112,7 +147,8 @@ jobs:
     name: Notify Slack
     runs-on: ubuntu-latest
     needs: [context, deploy]
-    if: always()
+    # Run even if deploy failed, but only when a webhook exists and a deploy was attempted
+    if: always() && needs.context.outputs.has_slack == 'true' && needs.context.outputs.has_aws == 'true'
 
     steps:
       - name: Send deployment notification
