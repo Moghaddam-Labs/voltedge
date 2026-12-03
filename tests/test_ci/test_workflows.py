@@ -152,9 +152,23 @@ def test_cd_deploy_has_health_check(cd):
     assert len(health_steps) > 0
 
 
-def test_cd_notify_runs_always(cd):
-    notify = cd["jobs"]["notify"]
-    assert notify.get("if", "").strip() == "always()"
+def test_cd_notify_runs_always_when_slack_configured(cd):
+    # Runs even if deploy failed, but only when a Slack webhook is set
+    condition = cd["jobs"]["notify"].get("if", "")
+    assert "always()" in condition
+    assert "has_slack == 'true'" in condition
+
+
+def test_cd_context_exposes_secret_flags(cd):
+    outputs = cd["jobs"]["context"].get("outputs", {})
+    assert "has_aws" in outputs
+    assert "has_slack" in outputs
+
+
+@pytest.mark.parametrize("job", ["push-image", "deploy"])
+def test_cd_aws_jobs_skip_without_secrets(cd, job):
+    condition = cd["jobs"][job].get("if", "")
+    assert "has_aws == 'true'" in condition
 
 
 def test_cd_deploy_uses_environment_context(cd):
