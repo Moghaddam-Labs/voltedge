@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
 ### Fixed
 
 - CD workflow no longer fails when deploy secrets are missing. The Docker image push and Elastic Beanstalk deploy now skip with a clear notice when the AWS secrets aren't set, and the Slack notification only runs when a webhook is configured.
@@ -45,5 +47,6 @@ First tagged release of the VoltEdge energy intelligence platform.
 - Simulator test made repeatable.
 - Lint, security scan and packaging issues, so CI passes.
 
-[Unreleased]: https://github.com/Moghaddam-Labs/voltedge/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Moghaddam-Labs/voltedge/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Moghaddam-Labs/voltedge/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Moghaddam-Labs/voltedge/releases/tag/v0.1.0
