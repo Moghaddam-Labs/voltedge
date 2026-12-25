@@ -1,7 +1,7 @@
 """
 VoltEdge AI — Energy Intelligence Assistant
 
-Multi-turn conversational assistant powered by Claude (claude-sonnet-4-20250514).
+Multi-turn conversational assistant powered by Claude.
 Answers natural language questions about energy data using tool use to
 fetch live context from VoltEdge's data layer.
 
@@ -34,6 +34,7 @@ Session management:
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -48,8 +49,9 @@ from voltedge.utils.logger import get_logger
 
 log = get_logger(__name__)
 
-MODEL = "claude-sonnet-4-20250514"
-MAX_TOKENS = 1024
+# Anthropic retires old models, so the model can be changed without changing code
+MODEL = os.environ.get("VOLTEDGE_AI_MODEL", "").strip() or "claude-sonnet-5-6"
+MAX_TOKENS = 8192  # Covers the model's thinking as well as its answer
 API_URL = "https://api.anthropic.com/v1/messages"
 MAX_TOOL_TURNS = 5  # Max agentic turns per user message
 
@@ -96,7 +98,10 @@ class ConversationSession:
         self.last_active = datetime.now(timezone.utc)
 
     def add_tool_result(self, tool_use_id: str, result: dict) -> None:
-        """Append a tool_result block as a user message (Anthropic protocol)."""
+        self.add_tool_results([(tool_use_id, result)])
+
+    def add_tool_results(self, results: list[tuple[str, dict]]) -> None:
+        """Add the results of every tool Claude asked for in one turn, as one message."""
         self.messages.append(
             {
                 "role": "user",
@@ -106,6 +111,7 @@ class ConversationSession:
                         "tool_use_id": tool_use_id,
                         "content": json.dumps(result, default=str),
                     }
+                    for tool_use_id, result in results
                 ],
             }
         )
@@ -215,7 +221,7 @@ class EnergyAssistant:
         or the tool turn limit is reached.
         """
         for _turn in range(MAX_TOOL_TURNS + 1):
-            response = self._call_api(session.messages)
+            response = self._call_api(session)
             content = response.get("content", [])
             stop_reason = response.get("stop_reason", "")
 
@@ -228,13 +234,7 @@ class EnergyAssistant:
 
             if stop_reason == "tool_use":
                 # Execute all tool calls and append results
-                tool_blocks = [b for b in content if b.get("type") == "tool_use"]
-                for block in tool_blocks:
-                    result = self._executor.execute(block["name"], block.get("input", {}))
-                    session.add_tool_result(block["id"], result)
-                    log.info(
-                        "assistant.tool_executed", tool=block["name"], session=session.session_id
-                    )
+                self._run_tools(content, session)
                 continue  # Back to API with tool results
 
             # Unexpected stop reason
@@ -247,7 +247,7 @@ class EnergyAssistant:
     def _stream_agentic_loop(self, session: ConversationSession) -> Iterator[str]:
         """Streaming variant — yields text tokens, resolves tools synchronously."""
         for _turn in range(MAX_TOOL_TURNS + 1):
-            response = self._call_api(session.messages)
+            response = self._call_api(session)
             content = response.get("content", [])
             stop_reason = response.get("stop_reason", "")
 
@@ -259,10 +259,7 @@ class EnergyAssistant:
                 return
 
             if stop_reason == "tool_use":
-                tool_blocks = [b for b in content if b.get("type") == "tool_use"]
-                for block in tool_blocks:
-                    result = self._executor.execute(block["name"], block.get("input", {}))
-                    session.add_tool_result(block["id"], result)
+                self._run_tools(content, session)
                 continue
 
             yield self._extract_text(content) or ""
@@ -270,25 +267,37 @@ class EnergyAssistant:
 
         yield "I reached the maximum reasoning steps. Please try a simpler question."
 
+    def _run_tools(self, content: list[dict], session: ConversationSession) -> None:
+        """Run every tool Claude asked for and add the results to the conversation."""
+        results = []
+        for block in content:
+            if block.get("type") == "tool_use":
+                result = self._executor.execute(block["name"], block.get("input", {}))
+                results.append((block["id"], result))
+                log.info("assistant.tool_executed", tool=block["name"], session=session.session_id)
+        session.add_tool_results(results)
+
     # ── API call ──────────────────────────────────────────────────────────────
 
-    def _call_api(self, messages: list[dict]) -> dict:
+    def _call_api(self, session: ConversationSession) -> dict:
         """Call the Anthropic Messages API and return the parsed response."""
+        messages = session.messages
         headers = {
             "Content-Type": "application/json",
+            "x-api-key": os.environ.get("ANTHROPIC_API_KEY", "").strip(),
             "anthropic-version": "2023-06-01",
         }
         payload = {
             "model": self._model,
             "max_tokens": self._max_tokens,
-            "system": SYSTEM_PROMPT,
+            "system": f"{SYSTEM_PROMPT}\n\n{self._time_note(session)}",
             "tools": TOOLS,
             "messages": messages,
         }
 
         log.debug("assistant.api_call", model=self._model, turns=len(messages))
 
-        with httpx.Client(timeout=60.0) as client:
+        with httpx.Client(timeout=120.0) as client:
             resp = client.post(API_URL, headers=headers, json=payload)
             resp.raise_for_status()
             return resp.json()
@@ -321,6 +330,15 @@ class EnergyAssistant:
         )
 
     # ── Helpers ───────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _time_note(session: ConversationSession) -> str:
+        """
+        Tell Claude the date, so it can work out "last Thursday". It's when the
+        conversation started, so the instructions stay the same throughout.
+        """
+        started = session.created_at.strftime("%A %d %B %Y, %H:%M UTC")
+        return f"This conversation started on {started}. All readings are in UTC."
 
     @staticmethod
     def _extract_text(content: list[dict]) -> str:

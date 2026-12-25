@@ -143,6 +143,12 @@ arrows:
     proof:
       file: voltedge/dashboard/ai_panel.py
       text: answer, new_sid = direct_chat(user_text.strip(), session_id)
+  - from: database
+    to: assistant
+    label: gives readings
+    proof:
+      file: voltedge/ai/direct.py
+      text: store = DatabaseStore()
   - from: assistant
     to: claude
     label: asks

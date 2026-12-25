@@ -69,7 +69,7 @@ PYTHONPATH=$(pwd) python3 voltedge/dashboard/app.py
 
 Open `http://localhost:8050` in your browser.
 
-The first run seeds a 90-day SQLite database (~34,000 readings across 4 demo sites) and pre-warms the anomaly detection models. This takes approximately 5–10 seconds. Subsequent runs start instantly.
+The first run seeds a 90-day SQLite database (8,640 hourly readings across 4 demo sites) and pre-warms the anomaly detection models. This takes approximately 5–10 seconds. Subsequent runs start instantly.
 
 ### Enable the AI assistant (optional)
 
@@ -78,7 +78,11 @@ export ANTHROPIC_API_KEY=sk-ant-your-key-here
 PYTHONPATH=$(pwd) python3 voltedge/dashboard/app.py
 ```
 
-Without the API key the platform works fully — the AI assistant page shows setup instructions instead of a chat interface.
+The assistant reads the same database as the dashboard, so its answers match the charts. Anthropic charges your key for each question. To use a different Claude model, set `VOLTEDGE_AI_MODEL` (the default is `claude-sonnet-5-6`).
+
+> **Putting VoltEdge online?** With a key set, anyone who can open the dashboard can ask questions, and each one is charged to you. Set a monthly spending limit in the [Claude Console](https://platform.claude.com) first, or leave the key out.
+
+Without the API key the rest of the platform works fully — the AI assistant page shows setup instructions instead of a chat interface.
 
 ### Run the test suite
 
@@ -89,7 +93,7 @@ python3 -m pytest tests/ \
   -q
 ```
 
-903 tests, ~65 seconds on Apple Silicon M-series.
+900+ tests, ~65 seconds on Apple Silicon M-series.
 
 ---
 
@@ -154,6 +158,7 @@ Watches energy use across several sites, spots anomalies and explains what cause
 | Data preparation | gives clean data | Demand forecast | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>metrics = forecaster.train(df)</code> |
 | Demand forecast | predicts 24 hours | Dashboard | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>forecast&#95;df = forecaster.predict(df)</code> |
 | Dashboard | passes questions on | AI assistant | [<code>voltedge/dashboard/ai&#95;panel.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/ai_panel.py)<br><code>answer, new&#95;sid = direct&#95;chat(user&#95;text.strip(), session&#95;id)</code> |
+| Energy database | gives readings | AI assistant | [<code>voltedge/ai/direct.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/ai/direct.py)<br><code>store = DatabaseStore()</code> |
 | AI assistant | asks | Claude | [<code>voltedge/ai/assistant.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/ai/assistant.py)<br><code>API&#95;URL = &#34;https&#58;//api.anthropic.com/v1/messages&#34;</code> |
 | CI checks | tests | Dashboard | [<code>.github/workflows/ci.yml</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/.github/workflows/ci.yml)<br><code>pytest tests/</code> |
 
@@ -179,7 +184,7 @@ voltedge/
 ├── processing/      — Feature engineering transformer
 ├── rbac/            — Role-based access control, SOC 2 audit trail
 └── streaming/       — WebSocket broker, event hub, live simulator
-tests/               — 903 tests across all modules
+tests/               — 900+ tests across all modules
 ```
 
 ---

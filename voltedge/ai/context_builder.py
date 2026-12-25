@@ -234,7 +234,9 @@ class ContextBuilder:
             hours * 2,
         )
         if not prior_df.empty:
-            prior_period = self._filter_hours_offset(prior_df, hours, hours)
+            prior_period = self._filter_hours_offset(
+                prior_df, end_hours=hours, start_hours=hours * 2
+            )
             if not prior_period.empty:
                 prior_total = float(prior_period["kwh"].sum())
                 if prior_total > 0:
@@ -326,7 +328,8 @@ class ContextBuilder:
                     "timestamp": str(row.get("timestamp", ""))[:19],
                     "score": round(float(row.get("anomaly_score", 0)), 3),
                     "label": str(row.get("anomaly_label", "anomaly")),
-                    "kwh": round(float(row.get("kwh", 0)), 2),
+                    # The real reading. `kwh` has the biggest spikes smoothed out.
+                    "kwh": round(float(row.get("kwh_raw", row.get("kwh", 0))), 2),
                 }
             )
         return len(flagged), details
