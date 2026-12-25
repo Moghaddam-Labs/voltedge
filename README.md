@@ -158,6 +158,7 @@ Watches energy use across several sites, spots anomalies and explains what cause
 | Data preparation | gives clean data | Demand forecast | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>metrics = forecaster.train(df)</code> |
 | Demand forecast | predicts 24 hours | Dashboard | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>forecast&#95;df = forecaster.predict(df)</code> |
 | Dashboard | passes questions on | AI assistant | [<code>voltedge/dashboard/ai&#95;panel.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/ai_panel.py)<br><code>answer, new&#95;sid = direct&#95;chat(user&#95;text.strip(), session&#95;id)</code> |
+| Energy database | gives readings | AI assistant | [<code>voltedge/ai/direct.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/ai/direct.py)<br><code>store = DatabaseStore()</code> |
 | AI assistant | asks | Claude | [<code>voltedge/ai/assistant.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/ai/assistant.py)<br><code>API&#95;URL = &#34;https&#58;//api.anthropic.com/v1/messages&#34;</code> |
 | CI checks | tests | Dashboard | [<code>.github/workflows/ci.yml</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/.github/workflows/ci.yml)<br><code>pytest tests/</code> |
 
