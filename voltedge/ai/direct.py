@@ -24,6 +24,8 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
+import httpx
+
 from voltedge.utils.logger import get_logger
 
 log = get_logger(__name__)
@@ -43,7 +45,7 @@ def _get_assistant():
     """
     from voltedge.ai.assistant import EnergyAssistant
     from voltedge.ai.executor import ToolExecutor
-    from voltedge.storage.base import LocalStore
+    from voltedge.db.store import DatabaseStore
 
     SITES = [
         "LONDON-FACTORY-01",
@@ -52,7 +54,8 @@ def _get_assistant():
         "FRANKFURT-DC-01",
     ]
 
-    store = LocalStore()
+    # The same database the dashboard reads, so answers match the charts
+    store = DatabaseStore()
     executor = ToolExecutor(store=store, sites=SITES)
 
     dry_run = not api_key_available()
@@ -86,6 +89,23 @@ def chat(message: str, session_id: str | None = None) -> tuple[str, str]:
 
     answer = assistant.chat(message, session_id=session.session_id)
     return answer, session.session_id
+
+
+def explain_error(exc: Exception) -> str:
+    """What went wrong, in words someone using the dashboard can act on."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code in (401, 403):
+            return "Anthropic didn't accept the API key. Check ANTHROPIC_API_KEY, then restart."
+        if code == 404:
+            return "The AI model isn't available. Check VOLTEDGE_AI_MODEL, then restart."
+        if code == 429:
+            return "The AI assistant is at its usage limit. Try again in a minute."
+        if code >= 500:
+            return "Anthropic is having trouble right now. Try again in a minute."
+    if isinstance(exc, httpx.TransportError):
+        return "I couldn't reach Anthropic. Check the internet connection and try again."
+    return "Something went wrong and I couldn't answer that. The log has the details."
 
 
 def status() -> dict:

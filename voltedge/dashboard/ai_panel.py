@@ -10,6 +10,10 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, dcc, html, no_update
 
+from voltedge.utils.logger import get_logger
+
+log = get_logger(__name__)
+
 QUICK_ACTIONS = [
     "Summarise anomalies from the last 24 hours",
     "What is our Scope 2 emissions status?",
@@ -66,26 +70,8 @@ def _assistant_bubble(text: str, is_error: bool = False) -> html.Div:
     return html.Div(body)
 
 
-def _api_error_card(raw_error: str) -> html.Div:
-    """Styled error card — replaces raw exception text dump."""
-    is_refused = (
-        "61" in raw_error or "refused" in raw_error.lower() or "connect" in raw_error.lower()
-    )
-
-    if is_refused:
-        title = "API server not running"
-        message = "The VoltEdge API (port 8000) is not reachable from the dashboard."
-        steps = [
-            "Open a new terminal tab",
-            "cd ~/Downloads/voltedge",
-            "uvicorn voltedge.api.app:app --reload --host 0.0.0.0 --port 8000",
-            "Then return here and try again",
-        ]
-    else:
-        title = "API error"
-        message = f"The request failed: {raw_error[:120]}"
-        steps = ["Check the terminal where the API server is running for details."]
-
+def _api_error_card(message: str) -> html.Div:
+    """Say what went wrong. `explain_error` writes the message."""
     return html.Div(
         [
             html.Div(
@@ -95,43 +81,13 @@ def _api_error_card(raw_error: str) -> html.Div:
                         {"color": "#D85A30", "fontSize": "1rem", "marginRight": "8px"},
                     ),
                     html.Span(
-                        title,
+                        "The assistant couldn't answer",
                         style={"fontWeight": "600", "fontSize": "0.83rem", "color": "#993C1D"},
                     ),
                 ],
                 className="d-flex align-items-center mb-2",
             ),
-            html.P(
-                message, style={"fontSize": "0.78rem", "color": "#7a3216", "marginBottom": "8px"}
-            ),
-            *(
-                html.Div(
-                    [
-                        html.Span(
-                            f"{i + 1}.",
-                            style={
-                                "color": "#993C1D",
-                                "fontWeight": "600",
-                                "marginRight": "6px",
-                                "minWidth": "14px",
-                            },
-                        ),
-                        html.Code(
-                            step,
-                            style={
-                                "fontSize": "0.75rem",
-                                "background": "rgba(153,60,29,0.1)",
-                                "padding": "1px 6px",
-                                "borderRadius": "4px",
-                            },
-                        )
-                        if step.startswith("uvicorn") or step.startswith("cd")
-                        else html.Span(step, style={"fontSize": "0.77rem", "color": "#7a3216"}),
-                    ],
-                    className="d-flex align-items-start mb-1",
-                )
-                for i, step in enumerate(steps)
-            ),
+            html.P(message, style={"fontSize": "0.78rem", "color": "#7a3216", "marginBottom": "0"}),
         ],
         style={
             "background": "#FEF3EE",
@@ -434,6 +390,7 @@ def register_ai_callbacks(app) -> None:
 
         history = list(history or []) + [_user_bubble(user_text.strip())]
         answer = None
+        error = None
         new_sid = session_id
 
         # ── Priority 1: direct mode (same process, no server needed) ──────────
@@ -443,11 +400,14 @@ def register_ai_callbacks(app) -> None:
 
             if api_key_available():
                 answer, new_sid = direct_chat(user_text.strip(), session_id)
-        except Exception:
-            answer = None  # fall through to HTTP mode
+        except Exception as exc:
+            from voltedge.ai.direct import explain_error
+
+            log.error("ai_panel.direct_failed", error=str(exc))
+            error = explain_error(exc)
 
         # ── Priority 2: HTTP mode (API server on :8000) ───────────────────────
-        if answer is None:
+        if answer is None and error is None:
             try:
                 import httpx
 
@@ -467,7 +427,10 @@ def register_ai_callbacks(app) -> None:
                 answer = None
 
         # ── Priority 3: no key, no server → clear setup prompt ────────────────
-        if answer is None:
+        # With a key set, say what went wrong. Asking for a key would hide the real problem.
+        if error is not None:
+            bubble = _assistant_bubble(error, is_error=True)
+        elif answer is None:
             bubble = _no_key_card()
         else:
             bubble = _assistant_bubble(answer, is_error=False)

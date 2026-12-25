@@ -12,6 +12,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A diagram in the README showing how VoltEdge fits together, with a line of code behind every arrow. Bezel Diagram draws it from `bezel-diagram.yml`, redraws it when that file changes, and leaves a comment on a pull request when it may be out of date.
 - CI can now be started by hand from the Actions tab. The diagram workflow also uses this to check the pictures it commits.
 
+### Fixed
+
+- The AI assistant now works with an API key. It never sent the key to Anthropic, and asked for a Claude model that was retired in June 2026.
+- The assistant reads the same database as the dashboard. Before, it looked for files that only exist after running the ingestion pipeline, so it found no data.
+- The assistant can now see anomalies, and compares each period with the one before. The comparison always said "stable" because it looked at an empty window.
+- The assistant knows today's date, so it can answer questions about "last Thursday".
+- When the assistant can't answer, the dashboard says why instead of asking for an API key that's already set.
+- The README gives the right number of demo readings: 8,640, not about 34,000.
+
+### Changed
+
+- The assistant uses Claude Sonnet 5.6. Set `VOLTEDGE_AI_MODEL` to use another model.
+
 ## [0.1.1] - 2026-12-03
 
 ### Fixed
