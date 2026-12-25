@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- A diagram in the README showing how VoltEdge fits together, with a line of code behind every arrow. Bezel Diagram draws it from `bezel-diagram.yml`, redraws it when that file changes, and leaves a comment on a pull request when it may be out of date.
+- CI can now be started by hand from the Actions tab. The diagram workflow also uses this to check the pictures it commits.
+
 ## [0.1.1] - 2026-12-03
 
 ### Fixed

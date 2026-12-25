@@ -115,6 +115,12 @@ Both platforms provide a public URL on deploy. Cold start is approximately 30–
 
 ## Project structure
 
+<!-- bezel-diagram:start -->
+<!-- bezel-diagram:end -->
+
+Drawn by [Bezel Diagram](https://github.com/ShazMoghaddam/bezel-diagram) from
+[`bezel-diagram.yml`](bezel-diagram.yml), with a line of code behind every arrow.
+
 ```
 voltedge/
 ├── ai/              — AI assistant (Claude integration, tool executor)
