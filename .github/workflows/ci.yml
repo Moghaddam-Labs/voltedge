@@ -11,6 +11,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:   # Started by hand, or by the Diagram workflow after a redraw
 
 env:
   PYTHON_VERSION: "3.11"

@@ -1,0 +1,25 @@
+name: Diagram
+
+# Redraws the diagram in the README when bezel-diagram.yml changes, and leaves a comment when it may be out of date.
+# It only ever commits to the pull request, and never stops you merging.
+on:
+  pull_request:
+
+permissions:
+  contents: write # to commit the redrawn diagram
+  pull-requests: write # to leave the comment
+  actions: write # to run the checks on that commit
+
+concurrency:
+  group: diagram-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  diagram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: ShazMoghaddam/bezel-diagram@v0.1.0
+        with:
+          pictures: docs/assets
+          checks: ci.yml

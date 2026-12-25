@@ -115,6 +115,54 @@ Both platforms provide a public URL on deploy. Cold start is approximately 30–
 
 ## Project structure
 
+<!-- bezel-diagram:start -->
+<!-- Written by Bezel Diagram. Change bezel-diagram.yml instead of this part, or your edits will be lost. -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-dark.svg">
+  <img src="docs/assets/diagram-light.svg" alt="Diagram of how VoltEdge fits together. 9 parts of the repo in 4 groups: Energy data, Analysis, What people use and Checks. Outside the repo: Energy managers and Claude. The main path goes from Demo data to Energy database, then Data preparation, then Anomaly detector, then Root-cause analysis, then Dashboard, then Energy managers.">
+</picture>
+
+<details>
+<summary><strong>About this diagram</strong></summary>
+
+Watches energy use across several sites, spots anomalies and explains what caused them.
+
+**Repo:** [VoltEdge](<https://github.com/Moghaddam-Labs/voltedge>)<br>
+**Built with:** Python, Plotly Dash, scikit-learn<br>
+**Made by:** Shaz Moghaddam<br>
+**Last checked by a person:** 25 December 2026
+
+**In words**
+
+9 parts of the repo in 4 groups: Energy data, Analysis, What people use and Checks. Outside the repo: Energy managers and Claude. The main path goes from Demo data to Energy database, then Data preparation, then Anomaly detector, then Root-cause analysis, then Dashboard, then Energy managers.
+
+- **Energy data:** Demo data (code that runs), Energy database (stored data), Data preparation (code that runs)
+- **Analysis:** Anomaly detector (code that runs), Root-cause analysis (code that runs), Demand forecast (code that runs)
+- **What people use:** Dashboard (something to read), AI assistant (code that runs)
+- **Checks:** CI checks (automation)
+
+**Every arrow, with its proof** (the main path is in bold)
+
+| From | What happens | To | Proof in the code |
+|---|---|---|---|
+| Demo data | **adds 90 days** | Energy database | [<code>voltedge/db/seeder.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/db/seeder.py)<br><code>session.bulk&#95;save&#95;objects(batch)</code> |
+| Energy database | **gives readings** | Data preparation | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>raw = load&#95;site&#95;readings(site&#95;id, hours)</code> |
+| Data preparation | **gives clean data** | Anomaly detector | [<code>voltedge/models/anomaly/cache.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/models/anomaly/cache.py)<br><code>df = EnergyTransformer().transform(raw)</code> |
+| Anomaly detector | **flags anomalies** | Root-cause analysis | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>graph = CausalGraphBuilder(min&#95;samples=48).build(anom&#95;df, site&#95;id)</code> |
+| Root-cause analysis | **explains the cause** | Dashboard | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>return causal&#95;insight&#95;body(report.narrative, recommendation), {&#34;display&#34;: &#34;block&#34;}</code> |
+| Dashboard | **shows what&#39;s going on** | Energy managers | [<code>README.md</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/README.md)<br><code>VoltEdge gives energy managers and sustainability leads a single platform to:</code> |
+| Data preparation | gives clean data | Demand forecast | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>metrics = forecaster.train(df)</code> |
+| Demand forecast | predicts 24 hours | Dashboard | [<code>voltedge/dashboard/callbacks/&#95;&#95;init&#95;&#95;.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/callbacks/__init__.py)<br><code>forecast&#95;df = forecaster.predict(df)</code> |
+| Dashboard | passes questions on | AI assistant | [<code>voltedge/dashboard/ai&#95;panel.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/dashboard/ai_panel.py)<br><code>answer, new&#95;sid = direct&#95;chat(user&#95;text.strip(), session&#95;id)</code> |
+| AI assistant | asks | Claude | [<code>voltedge/ai/assistant.py</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/voltedge/ai/assistant.py)<br><code>API&#95;URL = &#34;https&#58;//api.anthropic.com/v1/messages&#34;</code> |
+| CI checks | tests | Dashboard | [<code>.github/workflows/ci.yml</code>](https://github.com/Moghaddam-Labs/voltedge/blob/HEAD/.github/workflows/ci.yml)<br><code>pytest tests/</code> |
+
+</details>
+<!-- bezel-diagram:end -->
+
+Drawn by [Bezel Diagram](https://github.com/ShazMoghaddam/bezel-diagram) from
+[`bezel-diagram.yml`](bezel-diagram.yml), with a line of code behind every arrow.
+
 ```
 voltedge/
 ├── ai/              — AI assistant (Claude integration, tool executor)

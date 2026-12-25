@@ -1,0 +1,159 @@
+# How VoltEdge fits together. Bezel Diagram draws the picture in the README from this file:
+# https://github.com/ShazMoghaddam/bezel-diagram
+# Each arrow has a quote from the code as proof. Change last-checked after checking them against the code.
+
+repo:
+  name: VoltEdge
+  link: https://github.com/Moghaddam-Labs/voltedge
+  about: Watches energy use across several sites, spots anomalies and explains what caused them.
+  built-with: Python, Plotly Dash, scikit-learn
+  made-by: Shaz Moghaddam
+  last-checked: 2026-12-25
+
+direction: vertical
+
+# The order here sets the colours: blue, green, amber, then rose.
+groups:
+  data: Energy data
+  analysis: Analysis
+  front: What people use
+  checks: Checks
+
+boxes:
+  managers:
+    name: Energy managers
+    kind: outside
+  claude:
+    name: Claude
+    kind: outside
+
+  demo:
+    name: Demo data
+    kind: code
+    group: data
+    path: voltedge/db/seeder.py
+  # The database file is made on the first run, so the path is the code that sets it up.
+  database:
+    name: Energy database
+    kind: data
+    group: data
+    path: voltedge/db/database.py
+  preparation:
+    name: Data preparation
+    kind: code
+    group: data
+    path: voltedge/processing/transformer.py
+
+  anomalies:
+    name: Anomaly detector
+    kind: code
+    group: analysis
+    path: voltedge/models/anomaly/
+  causes:
+    name: Root-cause analysis
+    kind: code
+    group: analysis
+    path: voltedge/causal/
+  forecast:
+    name: Demand forecast
+    kind: code
+    group: analysis
+    path: voltedge/models/forecasting/
+
+  dashboard:
+    name: Dashboard
+    kind: page
+    group: front
+    path: voltedge/dashboard/
+  assistant:
+    name: AI assistant
+    kind: code
+    group: front
+    path: voltedge/ai/
+
+  ci:
+    name: CI checks
+    kind: automation
+    group: checks
+    path: .github/workflows/ci.yml
+
+arrows:
+  # The main path: from meter readings to an explained anomaly.
+  - from: demo
+    to: database
+    label: adds 90 days
+    main: true
+    proof:
+      file: voltedge/db/seeder.py
+      text: session.bulk_save_objects(batch)
+  - from: database
+    to: preparation
+    label: gives readings
+    main: true
+    proof:
+      file: voltedge/dashboard/callbacks/__init__.py
+      text: raw = load_site_readings(site_id, hours)
+  - from: preparation
+    to: anomalies
+    label: gives clean data
+    main: true
+    proof:
+      file: voltedge/models/anomaly/cache.py
+      text: df = EnergyTransformer().transform(raw)
+  - from: anomalies
+    to: causes
+    label: flags anomalies
+    main: true
+    proof:
+      file: voltedge/dashboard/callbacks/__init__.py
+      text: graph = CausalGraphBuilder(min_samples=48).build(anom_df, site_id)
+  - from: causes
+    to: dashboard
+    label: explains the cause
+    main: true
+    proof:
+      file: voltedge/dashboard/callbacks/__init__.py
+      text: 'return causal_insight_body(report.narrative, recommendation), {"display": "block"}'
+  - from: dashboard
+    to: managers
+    label: shows what's going on
+    main: true
+    proof:
+      file: README.md
+      text: "VoltEdge gives energy managers and sustainability leads a single platform to:"
+
+  # The forecast.
+  - from: preparation
+    to: forecast
+    label: gives clean data
+    proof:
+      file: voltedge/dashboard/callbacks/__init__.py
+      text: metrics = forecaster.train(df)
+  - from: forecast
+    to: dashboard
+    label: predicts 24 hours
+    proof:
+      file: voltedge/dashboard/callbacks/__init__.py
+      text: forecast_df = forecaster.predict(df)
+
+  # The assistant.
+  - from: dashboard
+    to: assistant
+    label: passes questions on
+    proof:
+      file: voltedge/dashboard/ai_panel.py
+      text: answer, new_sid = direct_chat(user_text.strip(), session_id)
+  - from: assistant
+    to: claude
+    label: asks
+    proof:
+      file: voltedge/ai/assistant.py
+      text: API_URL = "https://api.anthropic.com/v1/messages"
+
+  # Checks.
+  - from: ci
+    to: dashboard
+    label: tests
+    proof:
+      file: .github/workflows/ci.yml
+      text: pytest tests/
